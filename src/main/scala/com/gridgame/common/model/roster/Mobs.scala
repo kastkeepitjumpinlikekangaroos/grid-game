@@ -4,7 +4,7 @@ import com.gridgame.common.model._
 import com.gridgame.common.model.CombatRole.Melee
 
 /**
- * The MMO's mobs (character ids 112-186; design/mmo.md, *Mobs*): one for each land of each zone of
+ * The MMO's mobs (character ids 112-191; design/mmo.md, *Mobs*): one for each land of each zone of
  * the world, a creature of its ground, five to a zone. A mob is a character nobody plays:
  * CharacterDef serves these by id, as it does the roster's, but never lists them among the
  * characters a player picks (CharacterDef.all). Which land each lives in is the map's to say
@@ -18,7 +18,7 @@ import com.gridgame.common.model.CombatRole.Melee
  *
  * Each blow is a type the roster throws already (its flight and its look), made here with a damage
  * of its own: no hit over 55, as for the roster (design/characters.md). Mobs that strike alike share
- * a blow: there are seventy-five of them and a type's id is a byte. A mob has no abilities yet: its Q and E
+ * a blow: there are eighty of them and a type's id is a byte. A mob has no abilities yet: its Q and E
  * are placeholders nothing casts.
  */
 private[model] object Mobs {
@@ -268,6 +268,19 @@ private[model] object Mobs {
     mob(Homunculus, "Homunculus", "Grown in a flask to help in the marsh's stills. It came out of the flask, and it throws what was in it.",
       "mob_homunculus", MOB_SPORES, health = 55, pace = 0.86f, runs(aggro = 10f, every = 950, standOff = 3.5f)),
     mob(ArcaneSentry, "Arcane Sentry", "A floating eye of brass set to watch the sky. It has decided everyone under the sky wants watching too.",
-      "mob_sentry", MOB_FIRE_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800))
+      "mob_sentry", MOB_FIRE_SMASH, health = 200, pace = 0.36f, lumbers(aggro = 7f, every = 1800)),
+
+    // ── The Carnival: the hall of mirrors' gardens, the midway, the pier, the ghost train's yards, the big top grounds:
+    // what a fair that never packs up made to amuse, and what got loose ──
+    mob(CarouselHorse, "Carousel Horse", "A painted horse off the carousel, its pole snapped. It gallops the gardens and butts whoever it meets.",
+      "mob_carousel_horse", MOB_GORE, health = 70, pace = 0.90f, runs(aggro = 10f, every = 1000)),
+    mob(ClockworkMonkey, "Clockwork Monkey", "Wound up to drum up trade on the midway, and never wound down. It claps its cymbals on whoever is near.",
+      "mob_clockwork_monkey", MOB_CLAWS, health = 45, pace = 0.88f, runs(aggro = 10f, every = 850)),
+    mob(Fluff, "Fluff", "Spun sugar spun too long, which got up off its stick. It keeps a few cells off and throws sticky floss.",
+      "mob_fluff", MOB_SNOWBALL, health = 45, pace = 0.86f, runs(aggro = 10f, every = 1000, standOff = 4f)),
+    mob(JackInTheBox, "Jack-in-the-Box", "A scare out of the ghost train. It hops along in its box, and its glove on a spring leaves you reeling.",
+      "mob_jack_in_the_box", MOB_MAUL, health = 190, pace = 0.36f, lumbers(aggro = 7f, every = 1700)),
+    mob(Strongman, "Strongman", "An automaton built to do the strongman's act. It does it on anyone, and the barbell is real.",
+      "mob_strongman", MOB_SMASH, health = 250, pace = 0.33f, lumbers(aggro = 7f, every = 1900))
   )
 }

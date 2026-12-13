@@ -620,6 +620,21 @@ plans/mmo-bigger-world-zone-arcanum.md), drawn on the same kit from the first:
   its foot as teeth, and a fan of loose pages either side for wings say a book that bites at a glance; open, the cover
   lifts off the pages and the teeth are page corners above and below a dark maw.
 
+**What the Carnival's five taught** (2026-12-12: the Carousel Horse, the Clockwork Monkey, the Fluff, the Jack-in-the-Box
+and the Strongman, all in `generate_mobs_carnival.py`; plans/mmo-bigger-world-zone-carnival.md), on the same kit:
+
+- **A beast in profile is short-legged and big-headed or it is a llama**: the Carousel Horse's first legs were thirteen
+  units on a body nine tall with its head at life size, a camel's walk; at twelve, thicker (`Limb` 2.9 to 1.9), its body
+  scaled a tenth up and its head in a frame of its own scaled 1.3 (`frame_at`'s `k`), it is a toy horse.
+- **A lunge's reach is the whole figure's, back as well as front**: pulling the horse's strike back to keep its bite
+  inside its tile swung its tail and its hind legs past the other side (the lint names which side). Shorten what trails
+  when the front reaches, and keep the hind legs' throw under the gallop's.
+- **What a mob is a toy of says what it is**: the monkey's fez, wind-up key and cymbals, the floss's paper cone, the
+  jack's box with its crank and a glove on a spring, the strongman's striped leotard and barbell are each one shape a
+  screen away; nothing small inside them is needed.
+- **A thing that hops in a box keeps its box on the ground line** and moves the spring: the jack's head sinks as it gets
+  ready and springs out to strike, the box only hopping as it walks.
+
 ## Poses: nobody is still
 
 Until 2026-12-04 a sheet was four frames of a walk, and a character standing was one frame for as

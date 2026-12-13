@@ -41,7 +41,7 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
 ```
 
 - **Output**: `sprites/tiles.png`, one 80x112 cell per tile id across (2x the 40x56 display
-  cell) and four rows down, 148 tiles, and after them the pieces a mass of rock is drawn from, seven
+  cell) and four rows down, 156 tiles, and after them the pieces a mass of rock is drawn from, seven
   columns for each of its eight looks (*Rock that stands in masses*, below). The diamond a tile stands
   on is centred at (40, 92). (The game's texture wraps that one row into bands, to stay inside 4096
   texels across: `GLTileRenderer`.)
@@ -579,6 +579,39 @@ python3 scripts/tile_gallery.py /tmp/tilegallery --map worlds/the_meadow.json --
     the game lights the ground round it by its brew.
   - **`telescope`** (147), a prop on flagstones: the stargazers' brass (a telescope on a tripod, an armillary sphere, a
     sundial on a plinth with its gnomon's shadow, a copper dome with its slit open).
+- **The Carnival's tiles** (148-155, 2026-12-12: the second zone added to the world four times as wide, a fair that never
+  packs up on seaside downs round a bay, under a rose dusk; plans/mmo-bigger-world-zone-carnival.md), drawn to the sprite
+  quality pass's kits and judged in the atlas, the tile gallery's *the carnival* scene and the game. Adding them moved
+  nothing: the 148 columns before them and the rock's pieces after them are the same pixels as the last commit's atlas.
+  **A name is the module's, a function's too**: its first paper lantern was `_lantern`, which is the graveyard's lantern's
+  draw function, and would have redrawn every lantern in the game (found by asking the module for names bound twice, `ast`,
+  before the atlas was made; it is `_paper_lantern`); its colours are all `FAIR_*`. What reads from a screen away is the
+  green, the gold sawdust, the red and white stripes and the lanterns' warm light.
+  - **`turf`** (148) is the Carnival's grass, a deep seaside green to its edge, trodden (lays of it lit and worn), two or
+    three clumps of bluer blades with their shadows, as quiet as the grass. It has a layer of its own (`GroundEdges`), on
+    top of every other. **`sawdust`** (149) is a detail of the path (`detailOf`, the path's colour to its edge): drifts of
+    golden sawdust and wisps of straw lying every way, nothing loud on any one variant (a ticket on a cell in four would
+    stand in a lattice).
+  - **`boards`** (150) is the pier's planking, the boardwalk's three boards to a cell along world x (`_boards`) weathered
+    a grey brown: a paving, so its tile is its pattern to its edge (`GroundEdgesTest`'s `paved`), with a layer of its own
+    over the cobbles, whatever grows spilling over its edge, and a riser of dark piles where it stands over the water.
+  - **`booth`** (151), a prop on sawdust: a counter painted red with a gold band, a back cloth and an awning of red and
+    white stripes scalloped along its front (`_awning`), and what is played at it: a ring toss of bottles, a coconut shy, a
+    prize stall of bears (`_teddy`); the fourth variant the high striker, its striped post, its scale, its bell and its
+    mallet.
+  - **`festoon`** (152), a prop on turf drawn a seventh bigger: a pole striped red and white with a gilt knob, a string of
+    paper lanterns (`_paper_lantern`, its glow drawn after the ring) swagged from it both ways, one way with a pennant, hung
+    from a crossbar, or a star of bulbs on top; the game lights the ground round it warm gold (`TerrainPainter`): the
+    land's light and its roads'.
+  - **`wagon`** (153), a prop on turf: a circus wagon corner on, red with gold trim on four spoked wheels in the plane of
+    the face the camera sees (`_wheel`: drawn as upright ovals beside the box, its first wheels read as gold scrolls on a
+    cabinet), a shaft out of its front: a cage wagon with its door open, a blue caravan with a curved roof and a smoking
+    chimney, a calliope with brass pipes, a ticket wagon with its sign and a lamp.
+  - **`mirror`** (154), a prop on flagstones: a tall mirror in a gilt frame on two feet, the dusk's sky lying in its glass
+    and a streak of shine across it: an oval, a wavy funhouse one, a screen of three panels, an oval cracked across.
+  - **`ghost_car`** (155), a prop on gravel: a length of track along world x (sleepers under two rails), and on it the
+    ghost train's car, purple with a grinning skull for its front, two smaller cars coupled, a buffer stop with a red lamp,
+    or a signal with its lamp lit green.
 - **Rock that stands in masses** (`cliff_art.py`, which `generate_tiles.py` runs; `Cliffs` in
   common/model; render/CLAUDE.md, *A mass of rock is one rounded solid*). The mountain, the cliff, the
   mesa, basalt and ice, and the two walls of built stone (`wall` and `crypt`), are not drawn a cube a
@@ -881,10 +914,12 @@ castle's (the medieval dozen; `wall`, `cobblestone` and `stone` are there) and G
 
 ## The MMO's world
 
-`scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 14,460 cells by 8,700,
-fifteen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
-scale*, below; a zone's layout is still written in the cells of a block 720 across), five columns
-by three rows, every cell of it a zone since the Arcanum took the one south of the Metropolis, 2026-12-12 (a grid that grows as zones are added, a cell of it
+`scripts/generate_realm.py` makes The Realm, the MMO's world (design/mmo.md): 17,340 cells by 8,700,
+sixteen zones on a grid of blocks 2,880 cells across (four times what they were until 2026-12-11, 720: *The
+scale*, below; a zone's layout is still written in the cells of a block 720 across), six columns
+by three rows since the Carnival began a sixth east of the Metropolis, 2026-12-12 (every cell of the five a zone since the
+Arcanum took the one south of the Metropolis, the same day; the sixth's north and south cells the sea until the Ironpeaks
+and the Reef: a grid that grows as zones are added, a cell of it
 the sea until its zone comes: *The grid*, below),
 each a shape of its own laid out by hand with its region somewhere in it, a border along every line
 between two blocks with a gatehouse where each road crosses it, and the sea round it all. It
@@ -912,7 +947,8 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   every cell of theirs; every clamp and box is the world's, not nought to a size). A line between two
   columns or rows is at `line_after(i)`, and its border's noise is seeded by its number in `LINE_K` (the
   nine's four keep 0 and 1 each way; the line west of the Tundra's column is 2 and east of the
-  Archipelago's 3; east of the Metropolis's, a sixth column's, 4, written 2026-12-12 before any zone used it;
+  Archipelago's 3; east of the Metropolis's, a sixth column's, 4, written 2026-12-12 before any zone used it, and the
+  Carnival's border with the Metropolis the first to;
   a fourth row's would need its own, written down before using it). A zone's cell seeds
   what is hashed by zone (`cell_seed`: `col * 3 + row`, the nine's 0 to 8, -3 to -1 in column -1, 9 to
   11 in column 3, the empty cell south of the Metropolis's 11 among them, and 12 to 14 in a sixth column; a fourth
@@ -1005,7 +1041,7 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   it; 2026-12-11, for a lobe that at four times the width was a plain round a thousand cells across);
   its roads, trails and rivers, each through its points, with `("city", side)` for where a way in
   comes out and `("gate", side)` for the mouth of a gate's pass. `GATES` says how far along its line
-  each of the twenty-two roads crosses. **A zone laid out square** (`straight`, the Metropolis's: blocks of
+  each of the twenty-three roads crosses. **A zone laid out square** (`straight`, the Metropolis's: blocks of
   rectangles on canals) has none of a shape's wander: no `LAND_WARP` or `COAST_ROUGH`, no patches along the
   line between two lands, its roads and trails straight lines between their points turning square at each
   (`polyline`), its quays (`coast`) exactly `SHORE` cells wide and its shallows exactly `SHALLOWS`; its passes
@@ -1185,10 +1221,10 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
   out as a disc of the arena and eight cells of its border (`rim`); **the Colony** is
   `the_colony.json`'s deck and ten cells of its open space. A change to a large map's generator
   changes its region here too, next time this is run.
-- **Seven are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
+- **Nine are towns, made in `scripts/realm_places.py`** on its `Canvas` (cells by their offset from
   the middle of what is being built, and the few shapes a town is made of: `rect`, `building`,
   `mass`, `frame`, `disc`, `blob`, `arc`, `ring_of`, `grid_of`), of the town's tiles (*Tile Sprites*,
-  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()`, `metropolis()` and `arcanum()` (design/mmo.md, *The world*,
+  above): `citadel()`, the hub, `acropolis()`, `hollow()`, `tangle()`, `aerie()`, `shogunate()`, `metropolis()`, `arcanum()` and `carnival()` (design/mmo.md, *The world*,
   says what is in each).
   What the building of them taught:
   - **A building is a ring of its walls round a core of its roof** (`Canvas.building`, or `mass` for
@@ -1287,6 +1323,19 @@ python3 (Pillow); `--out <dir>` writes the zones there (`<dir>/realm/`) instead 
     lines**: the camera shows 338 units over whoever stands in its middle, so the Spell's sphere, 176 over the tower's
     foot, is off the top of the screen from ten cells in front of it; it is seen whole from its spur, which comes at it
     down the screen from the north, and from beside it.
+  - **What the Carnival's taught** (2026-12-12, the second zone of the world four times as wide, a sixth column's first;
+    plans/mmo-bigger-world-zone-carnival.md): its town, the Ringside, filled 55 cells at its first drawing and none after
+    two mends. **A lamp against a round hedge stands in an inner corner of its steps**: festoons put a cell or two in from
+    a ring of hedge (`d >= R`) left pockets a cell wide along its diagonals; one touching the hedge both ways (`carnival`'s
+    `spot`) leaves none. **A way in runs on out past the hedge** to the canvas's edge, or its end is a tongue a cell wide.
+    And **an arc of wagons nose to tail is one piece of cover** (`Canvas.arc`), where wagons set round a ring a cell or two
+    apart were a row of chokes. **A horseshoe is three bands of lengths** (the back, the two arms), each about 105 of the
+    layout's cells either side of its middle line, and grain in each (a boating lake, ponds in hollows, a wood, a hill, a
+    maze of hedges as `ridges`), its pier a length 22 either side of its line out into the bay and turning toward the
+    south arm's tip; a trail down each arm's middle and spurs to its rims (`planwalk.py` names them) keep every cell
+    within 400 of a way. **The Metropolis's east gate is at 483**, not at 385 (the Sun Engine) nor at 570 (row 7's
+    scratch, three minutes short): its road down the town's south street, east along the sixth row's and up the last
+    column a block, its east-west 3:18 and its town 1:10 from its west gate as before, the Carnival's town 1:27 from it.
 - **A region's ways in** (`cut_gates`): through its rim on each side its layout says (`ways`), nine
   cells wide (`half` 4; seven over water or open space), of the region's own way (`gate`: snow, path,
   planks, cobbles, ash, flagstones, deck; the Citadel's cobbles through its wall and planks over its

@@ -31,6 +31,7 @@ from generate_mobs_aerie import MOB_AERIE_DRAW_FUNCTIONS
 from generate_mobs_shogunate import MOB_SHOGUNATE_DRAW_FUNCTIONS
 from generate_mobs_metropolis import MOB_METROPOLIS_DRAW_FUNCTIONS
 from generate_mobs_arcanum import MOB_ARCANUM_DRAW_FUNCTIONS
+from generate_mobs_carnival import MOB_CARNIVAL_DRAW_FUNCTIONS
 
 # The world's three rows, each with the first mobs of its three zones, and then each zone's other four
 ROWS = [
@@ -54,6 +55,7 @@ ROWS = [
     ("metropolis", MOB_METROPOLIS_DRAW_FUNCTIONS),
     # ...and since the world was four times as wide
     ("arcanum", MOB_ARCANUM_DRAW_FUNCTIONS),
+    ("carnival", MOB_CARNIVAL_DRAW_FUNCTIONS),
 ]
 
 

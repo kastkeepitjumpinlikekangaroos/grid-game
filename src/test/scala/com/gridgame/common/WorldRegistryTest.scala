@@ -121,7 +121,6 @@ class WorldRegistryTest {
     assertEquals("shogunate", WorldRegistry.mmoNeighbour("metropolis", "north"))
     assertEquals("metropolis", WorldRegistry.mmoNeighbour("colony", "east"))
     assertEquals("colony", WorldRegistry.mmoNeighbour("metropolis", "west"))
-    assertNull(WorldRegistry.mmoNeighbour("metropolis", "east"))
     // the Arcanum in the grid's empty cell (2026-12-12): the Metropolis's south and the Acropolis's east are borders now
     assertEquals((3, 2), WorldRegistry.mmoZoneCell("arcanum"))
     assertEquals("arcanum", WorldRegistry.mmoNeighbour("metropolis", "south"))
@@ -130,6 +129,12 @@ class WorldRegistryTest {
     assertEquals("acropolis", WorldRegistry.mmoNeighbour("arcanum", "west"))
     assertNull(WorldRegistry.mmoNeighbour("arcanum", "east"))
     assertNull(WorldRegistry.mmoNeighbour("arcanum", "south"))
+    // the Carnival in the sixth column's middle (2026-12-12): the Metropolis's east is a border now; north and south of it
+    // the Ironpeaks and the Reef, once built, and nothing east of it ever (the world's edge)
+    assertEquals((4, 1), WorldRegistry.mmoZoneCell("carnival"))
+    assertEquals("carnival", WorldRegistry.mmoNeighbour("metropolis", "east"))
+    assertEquals("metropolis", WorldRegistry.mmoNeighbour("carnival", "west"))
+    assertNull(WorldRegistry.mmoNeighbour("carnival", "east"))
     for ((zone, (c, r)) <- cells; (side, (dc, dr)) <- Seq("north" -> (0, -1), "east" -> (1, 0), "south" -> (0, 1), "west" -> (-1, 0))) {
       val there = WorldRegistry.mmoNeighbour(zone, side)
       assertEquals(s"$zone's $side", cells.find(_._2 == ((c + dc, r + dr))).map(_._1).orNull, there)
@@ -199,6 +204,11 @@ class WorldRegistryTest {
       assertEquals(zone, 84 + i, WorldRegistry.mmoZoneIndex(zone))
     assertEquals("Beneath the Unfinished Spell", WorldRegistry.mmoZoneTitle("arcanum_unfinished_spell"))
     assertEquals("Beneath the Stacks", WorldRegistry.mmoZoneTitle("arcanum_the_stacks"))
+    // ...and the second, the Carnival, and its insides (its adventures come with its sights: row 9b pins them at 94, 95)
+    for ((zone, i) <- Seq("carnival", "carnival_shop", "carnival_tavern", "carnival_bank").zipWithIndex)
+      assertEquals(zone, 90 + i, WorldRegistry.mmoZoneIndex(zone))
+    assertEquals("The Carnival", WorldRegistry.mmoZoneTitle("carnival"))
+    assertEquals("The Box Office", WorldRegistry.mmoZoneTitle("carnival_bank"))
     // ...and each zone added after the fourteen's adventures past every one of them (84 on), its insides and then its
     // own adventures after it: nothing that was there moves for it (a zone written in among the first fourteen's rows
     // would have moved all twenty-eight adventures)

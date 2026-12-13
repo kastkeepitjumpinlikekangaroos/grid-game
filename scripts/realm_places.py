@@ -46,14 +46,15 @@ from generate_maps import (  # noqa: E402
     CHARRED_TREE, MAGMA_ROCK, DEAD_GRASS, TOMBSTONE, DEAD_TREE, LANTERN, DUNE, CACTUS, MESA, BONES,
     CYPRESS, CORAL, CRYPT, BASALT, OBELISK, ICE_BLOCK, OBSIDIAN,
     HOUSE, ROOF, HALL, SLATE_ROOF, THATCH, CASTLE, MARBLE,
-    STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL,
+    STALL, CRATES, STATUE, BANNER, LAMP, HAYSTACK, TENT, COLUMN, WELL, BARREL,
     THRESHOLD, TAVERN_SIGN, SHOP_SIGN, BANK_SIGN,
     AUTUMN_GRASS, RED_LEAVES, HEATHER, MAPLE, PUMPKINS, IRON_FENCE, CAULDRON,
     JUNGLE_TREE, MANGROVE, BLACKWATER, GIANT_FLOWER, GLOWCAP,
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
-    GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE)
+    GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE,
+    TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR)
 from map_audit import WALKABLE  # noqa: E402
 
 FENCE, METAL, GLASS, ENERGY_FIELD, CIRCUIT, TOXIC, PLASMA = 12, 13, 14, 15, 16, 18, 19
@@ -2947,6 +2948,20 @@ WILDS = {
         (1, lambda s: hamlet(s, HOUSE, SLATE_ROOF, STONE, (CRATES,), WELL, RUNE_STONE)),
         (1, lambda s: camp(s, TENT, (CRATES,), CAMPFIRE, None)),
     ],
+    # The Carnival's: a ring of painted wagons round a fire, a stand of game booths in rows on sawdust, a big top's camp of
+    # tents and wagons under a banner, a boating lake with sand at its edge and bushes round it, a hamlet of the
+    # showfolk's cottages lit by a festoon, a hedged garden with a mirror in its middle, the ghost train's shed with a car
+    # in it, a knot of wagons
+    "fair": [
+        (3, lambda s: circle(s, WAGON, CAMPFIRE, TURF)),
+        (2, lambda s: orchard(s, BOOTH, SAWDUST, other=FESTOON)),
+        (2, lambda s: camp(s, TENT, (WAGON, CRATES), CAMPFIRE, None)),
+        (2, lambda s: lake(s, WATER, SAND, BUSH)),
+        (1, lambda s: hamlet(s, HOUSE, ROOF, PATH, (WAGON, HAYSTACK), WELL, FESTOON)),
+        (1, lambda s: grove(s, BUSH, MIRROR, STONE)),
+        (1, lambda s: court(s, HALL, GRAVEL, GHOST_CAR, None, inside=CRATES)),
+        (1, lambda s: knots(s, WAGON)),
+    ],
 }
 
 
@@ -3179,6 +3194,218 @@ def arcanum_scriptorium(c):
 
 
 # ---------------------------------------------------------------------------
+# The Carnival
+# ---------------------------------------------------------------------------
+
+CARNIVAL_R = 110
+# The prize booths' rows: five cells deep, a lane seven wide before each row, the booths five to seven across with an
+# alley five wide or a yard seven wide between two (a game booth in a yard)
+BOOTH_DEEP, BOOTH_PITCH = 5, 12
+
+
+def carnival():
+    """The Carnival's town, the Ringside (plans/mmo-bigger-world-zone-carnival.md): the showfolk's winter quarters that
+    never wintered, at the head of the pier on the bay's west shore, a hedge round it and the downs' green beyond. The four
+    ways in meet at the ring, a round of sawdust kerbed with cobbles, a festoon of lanterns at its heart and painted wagons
+    parked round its rim. Up the screen to the north-east the ticket hall, a long hall of stone under red tiles with a
+    wing at either end, the bank (the Box Office); down the screen to the south-west the cook tent, a timber hall in two
+    wings round a yard of crates and barrels, the tavern (the Greasepaint); to the south-east the prize booths, small
+    booths along lanes with game stalls in their yards, one of them the shop (the Prize Booth); to the north-west the
+    showfolk's caravans, rows of wagons on the green between thatched cottages. The east way runs straight out onto the
+    pier's boards. Festoons light its ways. Not symmetric: no match is played here."""
+    R = CARNIVAL_R
+    c = Canvas()
+    reach = R + 12
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            d = math.hypot(dx, dy)
+            a = min(abs(dx), abs(dy))
+            if d > R + 3 and a > 4:
+                r = h01(dx + 500, dy + 500, 2851)
+                t = TREE if r < 0.35 else BUSH                               # the downs' copses past the hedge
+            elif d > R + 3:
+                t = BOARDS if dx > 0 else COBBLE                             # the ways on out to the downs (and the pier)
+            elif d >= R:
+                t = BOARDS if (dx > 0 and abs(dy) <= 4) else COBBLE if a <= 4 else BUSH   # the hedge round the town
+            elif d <= 22:
+                t = SAWDUST                       # the ring
+            elif d <= 25:
+                t = COBBLE                        # its kerb
+            elif a <= 4:
+                t = BOARDS if dx > 0 and abs(dy) <= 4 and d > R - 30 else COBBLE   # the four ways in (the east one onto the pier)
+            elif d > R - 6:
+                t = TURF                          # the green under the hedge
+            elif d > R - 13:
+                t = COBBLE                        # the ring road
+            else:
+                t = TURF                          # greens between the quarters, until something is built
+            c.put(dx, dy, t)
+
+    # festoons along the hedge at uneven steps, against it; a pair at each way in
+    ang, k = 9.0, 0
+    while ang < 360.0:
+        x, y = (R - 1.0) * math.cos(math.radians(ang)), (R - 1.0) * math.sin(math.radians(ang))
+        xi, yi = int(round(x)), int(round(y))
+        sx, sy = (1 if xi > 0 else -1), (1 if yi > 0 else -1)
+        # in an inner corner of the hedge's steps, touching it both ways (anywhere else it leaves a pocket a cell wide)
+        spot = next(((xi + ox, yi + oy) for oy in (0, -sy, sy, -2 * sy) for ox in (0, -sx, sx, -2 * sx)
+                     if c.get(xi + ox, yi + oy) == TURF and c.get(xi + ox + sx, yi + oy) == BUSH
+                     and c.get(xi + ox, yi + oy + sy) == BUSH), None)
+        if min(abs(xi), abs(yi)) > 12 and spot is not None:
+            c.put(*spot, FESTOON)
+        ang += 19.0 + h01(k, 1, 2853) * 10.0
+        k += 1
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for side in (-1, 1):
+            c.put(ux * (R - 1) - uy * side * 7, uy * (R - 1) + ux * side * 7, FESTOON)
+
+    carnival_ring(c)
+    doors = [carnival_booths(c), carnival_cook_tent(c), carnival_ticket_hall(c)]
+    carnival_caravans(c)
+    # festoons along the ways in, either side by turns
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for k, d in enumerate(range(34, 92, 14)):
+            side = 1 if k % 2 == 0 else -1
+            x, y = ux * d - uy * side * 6, uy * d + ux * side * 6
+            if c.get(x, y) in (TURF, COBBLE):
+                c.put(x, y, FESTOON)
+
+    # where the ground is still bare for eleven cells each way, a tree (now and then a wagon, or a festoon), on a round of
+    # the green where it is paving
+    bare = (COBBLE, TURF)
+    for gy in range(-R, R + 1, 9):
+        for gx in range(-R, R + 1, 9):
+            x, y = gx + int(h01(gx + 500, gy + 500, 2857) * 3), gy + int(h01(gx + 500, gy + 500, 2859) * 3)
+            d = math.hypot(x, y)
+            if d < 34 or d > R - 20 or min(abs(x), abs(y)) < 12:
+                continue
+            if all(c.get(x + ox, y + oy) in bare for oy in range(-5, 6) for ox in range(-5, 6)):
+                r = h01(gx + 500, gy + 500, 2861)
+                if c.get(x, y) == COBBLE:
+                    c.disc(x, y, 2.6, TURF)
+                c.put(x, y, FESTOON if r < 0.15 else WAGON if r < 0.35 else TREE)
+
+    spawn_at = []
+    for k in range(8):
+        ang = math.radians(22.5 + 45 * k)
+        spawn_at.append((int(round(15 * math.cos(ang))), int(round(15 * math.sin(ang)))))
+    for (ux, uy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for d in (36, 58, 80, 100):
+            spawn_at.append((ux * d + uy * 2, uy * d + ux * 2))
+    for k in range(16):
+        ang = math.radians(11.25 + 22.5 * k)
+        spawn_at.append((int(round((R - 9.5) * math.cos(ang))), int(round((R - 9.5) * math.sin(ang)))))
+    return Place("The Carnival", "carnival", R, c, BUSH, spawn_at, doors=doors)
+
+
+def carnival_ring(c):
+    """The ring, in the middle: a round of sawdust kerbed with cobbles (laid by the town's first pass), a festoon of
+    lanterns at its heart and a ring of four more round it, and painted wagons parked round its rim outside the kerb,
+    nose to tail in fours with the ways in clear between them."""
+    c.put(0, 0, FESTOON)
+    c.ring_of(0, 0, 7, 4, FESTOON, turn=math.radians(45))
+    # the wagons: an arc of them in each quarter, nose to tail (cover touching cover), the ways in clear between
+    for q in range(4):
+        a0 = 90 * q + 22
+        c.arc(0, 0, 29, WAGON, a0, a0 + 46, thick=0.5)
+
+
+def carnival_ticket_hall(c):
+    """The ticket hall, up the screen to the north-east: a long hall of stone under red tiles along x with a wing running
+    north from either end of it, the bank (the Box Office), its door in the hall's face toward the ring; behind it the
+    showmen's offices, two smaller halls. Returns the bank's door."""
+    hall = {(x, y) for y in range(-42, -35) for x in range(30, 66)}
+    for (x0, x1) in ((30, 36), (59, 65)):
+        hall |= {(x, y) for y in range(-60, -42) for x in range(x0, x1 + 1)}
+    c.mass(hall, HALL, ROOF)
+    c.put(48, -52, WAGON)
+    for (x0, y0) in ((72, -48), (72, -66)):
+        c.building(x0, y0, 7, 7, HALL, ROOF)
+    return door(c, "bank", 46, -35, "s", FESTOON)
+
+
+def carnival_cook_tent(c):
+    """The cook tent, down the screen to the south-west: a long hall of timber under red tiles along x with a wing running
+    south from either end of it round a yard open toward the camera, crates and barrels in the yard; the tavern (the
+    Greasepaint), its door in the hall's face on the yard. Returns the tavern's door."""
+    hall = {(x, y) for y in range(30, 37) for x in range(-70, -30)}
+    for (x0, x1) in ((-70, -64), (-37, -31)):
+        hall |= {(x, y) for y in range(37, 56) for x in range(x0, x1 + 1)}
+    c.mass(hall, HOUSE, ROOF)
+    c.put(-56, 47, CRATES)
+    c.put(-45, 47, BARREL)
+    # the cooks' booths in two rows below it, toward the ring road
+    for j, front in enumerate((70, 82)):
+        carnival_row(c, front, 7 + j, sx=-1, yard_thing=WAGON)
+    return door(c, "tavern", -53, 37, "s", FESTOON)
+
+
+def carnival_row(c, front, salt, sx=1, yard_thing=BOOTH):
+    """A row of small booths along x, their front walls (their +y faces, which the camera sees) on the row `front` and
+    BOOTH_DEEP back from it: timber under red tiles, five to seven across, from twelve cells off the south way (east of it,
+    or with `sx` -1 west) to as far as the ring road lets the row's far corner go, an alley five wide or a yard seven wide
+    between two (`yard_thing` in a yard: a game booth); a festoon in the lane at every other alley's mouth, against the
+    booth before it. Returns the booths, (x0, y0, w, h), x0 their low x."""
+    R = CARNIVAL_R
+    y0 = front - BOOTH_DEEP + 1
+    far = int(math.sqrt(max(0.0, (R - 16) ** 2 - (front + 1) ** 2)))
+    x = 12 + int(h01(front + 500, salt, 2871) * 3)
+    houses = []
+    k = 0
+
+    def at(x, w):
+        return x if sx > 0 else -(x + w - 1)
+
+    while True:
+        w = 5 + int(h01(x + 500, front + 500, 2873 + salt) * 3)
+        if x + w - 1 > far:
+            break
+        c.building(at(x, w), y0, w, BOOTH_DEEP, HOUSE, ROOF)
+        houses.append((at(x, w), y0, w, BOOTH_DEEP))
+        yard = h01(x + 500, front + 500, 2875 + salt) < 0.35
+        gap = 7 if yard else 5
+        if yard and x + w + gap + 4 <= far:
+            c.put(at(x + w + 3, 1), y0 + BOOTH_DEEP // 2, yard_thing)
+        elif k % 2 == 0 and x + w + gap + 4 <= far:
+            c.put(at(x + w - 1 if sx > 0 else x, 1), front + 1, FESTOON)
+        x += w + gap
+        k += 1
+    return houses
+
+
+def carnival_booths(c):
+    """The prize booths, down the screen to the south-east: rows of small booths along lanes seven wide, from the ring
+    down to the ring road. The shop (the Prize Booth) is the middle booth of the second row down, its door in the middle
+    of its front. Returns the shop's door."""
+    shop = None
+    for j in range(6):
+        front = 36 + BOOTH_PITCH * j
+        if front + 1 > CARNIVAL_R - 22:
+            break
+        houses = carnival_row(c, front, j)
+        if j == 1 and houses:
+            x0, y0, w, h = houses[len(houses) // 2]
+            shop = door(c, "shop", x0 + (w - 3) // 2, front + 1, "s", FESTOON)
+    return shop
+
+
+def carnival_caravans(c):
+    """The caravans, up the screen to the north-west: the showfolk's wagons parked in rows on the green, nose to tail in
+    threes with lanes five wide between the rows, and four thatched cottages among them where the old hands live."""
+    for (ux, uy) in ((-64, -66), (-44, -66), (-64, -44)):
+        c.building(ux, uy, 7, 6, THATCH)
+    for j, y in enumerate(range(-92, -30, 6)):
+        for i, x in enumerate(range(-94, -32, 4)):
+            if (i % 4) == 3:
+                continue
+            if any(c.get(x + ox, y + oy) not in (TURF, None) for oy in (-2, -1, 0, 1, 2) for ox in (-2, -1, 0, 1, 2)):
+                continue
+            if math.hypot(x, y) > CARNIVAL_R - 18 or min(abs(x), abs(y)) < 12:
+                continue
+            c.put(x, y, WAGON)
+
+
+# ---------------------------------------------------------------------------
 # Looking at them
 # ---------------------------------------------------------------------------
 
@@ -3210,14 +3437,16 @@ def preview(grid, path, scale=4, spawns=()):
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, arcanum, wilds "
-                                            "(default: all)")
+    ap.add_argument("what", nargs="*", help="citadel, acropolis, hollow, tangle, aerie, shogunate, metropolis, arcanum, "
+                                            "carnival, wilds (default: all)")
     ap.add_argument("--preview", required=True, help="where to write the pictures")
     args = ap.parse_args()
-    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "wilds"]
+    what = args.what or ["citadel", "acropolis", "hollow", "tangle", "aerie", "shogunate", "metropolis", "arcanum", "carnival",
+                         "wilds"]
     os.makedirs(args.preview, exist_ok=True)
     for name, make in (("citadel", citadel), ("acropolis", acropolis), ("hollow", hollow), ("tangle", tangle),
-                       ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis), ("arcanum", arcanum)):
+                       ("aerie", aerie), ("shogunate", shogunate), ("metropolis", metropolis), ("arcanum", arcanum),
+                       ("carnival", carnival)):
         if name not in what:
             continue
         p = make()
@@ -3234,7 +3463,8 @@ def main():
         for biome, kit in WILDS.items():
             ground = {"farm": GRASS, "meadow": GRASS, "snow": SNOW, "beach": SAND, "grave": DEAD_GRASS,
                       "badlands": DIRT, "ash": CINDER, "desert": DUNE, "olive": GRASS, "autumn": AUTUMN_GRASS,
-                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT, "arcane": GLOAM}[biome]
+                      "jungle": GRASS, "peaks": GRASS, "blossom": GRASS, "city": ASPHALT, "arcane": GLOAM,
+                      "fair": TURF}[biome]
             n = len(kit)
             cell = 64
             g = [[ground] * (cell * n) for _ in range(cell)]

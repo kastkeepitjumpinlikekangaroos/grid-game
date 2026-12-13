@@ -232,5 +232,11 @@ class ProjectileLookTest {
     assertNotSame(getRenderer(fire), getRenderer(CharacterId.ArcaneSentry.id, fire))
     assertEquals(0xB46BFF, glowOf(CharacterId.ArcaneSentry.id, fire))
     assertSame(getRenderer(fire), getRenderer(CharacterId.MagmaBrute.id, fire))
+    // the Carnival's Fluff (189) throws the snowball as a ball of spun sugar, pink; the Snow Monkey's own is the type's
+    val snowball = ProjectileType.MOB_SNOWBALL
+    assertTrue(CharacterId.Fluff.id < 0)
+    assertNotSame(getRenderer(snowball), getRenderer(CharacterId.Fluff.id, snowball))
+    assertEquals(0xFF9CCF, glowOf(CharacterId.Fluff.id, snowball))
+    assertSame(getRenderer(snowball), getRenderer(CharacterId.SnowMonkey.id, snowball))
   }
 }

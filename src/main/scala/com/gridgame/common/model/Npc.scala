@@ -266,14 +266,21 @@ object NpcDef {
     NpcDef(117, "mortar", "Doctor Mortar", "Apothecary of the Collegium", "arcanum_shop", PlagueDoctor, Shop.Building,
       "A tonic for every ailment, and an ailment for every tonic. Gold first."),
     NpcDef(118, "wort", "Brother Wort", "Cellarer of the Refectory", "arcanum_tavern", Monk, Tavern.Building,
-      "The scholars drink ink all day. In here, they drink this.")
+      "The scholars drink ink all day. In here, they drink this."),
+    // The Carnival's five (plans/mmo-bigger-world-zone-carnival.md); its traveller is written with the Ironpeaks', which
+    // closes their ring (Escort.ringless), and its shopkeeper and barkeep follow (half b)
+    NpcDef(119, "calliope", "Calliope", "Keeper of the Carousel", "carnival", Bard),
+    NpcDef(120, "bellamy", "Bellamy Brass", "Barker of the Midway", "carnival", Gambler),
+    NpcDef(121, "ottokar", "The Great Ottokar", "Retired Strongman", "carnival", Gladiator),
+    NpcDef(122, "mortimer", "Mortimer", "Ghost Train Operator", "carnival", Phantom),
+    NpcDef(123, "floss", "Floss", "Spinner of Sugar", "carnival", Chef)
   )
 
   private val byId: Array[NpcDef] = all.toArray
 
-  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 119 are taken
-    * (2026-12-12, the Arcanum's seven among them) and a zone brings eight (five givers, a traveller, a shopkeeper, a
-    * barkeep): room for seventeen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
+  /** How many ids there may be: an id goes in a byte of a traveller's id (Escort.id), read unsigned. 124 are taken
+    * (2026-12-12, the Arcanum's seven and the Carnival's five among them) and a zone brings eight (five givers, a
+    * traveller, a shopkeeper, a barkeep): room for sixteen zones more. Until 2026-12-12 an id was a signed byte, room for two. */
   val MostIds: Int = 256
 
   /** Whoever has this id, or null. */

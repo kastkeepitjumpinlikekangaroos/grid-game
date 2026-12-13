@@ -120,6 +120,7 @@ CATEGORIES = (
     ("generate_mobs_shogunate", "MOB_SHOGUNATE_DRAW_FUNCTIONS"),
     ("generate_mobs_metropolis", "MOB_METROPOLIS_DRAW_FUNCTIONS"),
     ("generate_mobs_arcanum", "MOB_ARCANUM_DRAW_FUNCTIONS"),
+    ("generate_mobs_carnival", "MOB_CARNIVAL_DRAW_FUNCTIONS"),
 )
 
 

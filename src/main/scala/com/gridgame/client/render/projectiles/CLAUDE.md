@@ -47,7 +47,8 @@ negative byte (the MMO's mobs from 128 on), and the lookups asked `>= 0` until a
 Kitsune, 175, throws the fen's ghost light, `MOB_WISP`, in its tails' blue, and the Adbot, 178, the crystal flats'
 shard, `MOB_SHARD`, as an advertisement's amber flash; the Arcanum's Familiar, 184, spits the ghost light as violet
 witchfire and its Arcane Sentry, 186, bursts the Magma Brute's fist of fire, `MOB_FIRE_SMASH`, as arcane fire, violet
-too: `getRenderer`, `glowOf`, and the blasts' `styleOf` alike; `ProjectileLookTest` holds all four). It is the same shape as the blasts'
+too; the Carnival's Fluff, 189, throws the Snow Monkey's snowball as a ball of spun sugar, pink: `getRenderer`, `glowOf`, and
+the blasts' `styleOf` alike; `ProjectileLookTest` holds all five). It is the same shape as the blasts'
 `styleOf` and the sounds' tables. `ProjectileLookTest` holds the table to the roster, and
 `ProjectileThrowerTest` that a projectile the server tells us of knows whose it is.
 

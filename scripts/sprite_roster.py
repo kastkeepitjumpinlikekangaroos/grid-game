@@ -76,5 +76,8 @@ MOBS = [
     # ...and the zones added since the world was four times as wide: the Arcanum
     ("LivingTome", "mob_tome"), ("Runeguard", "mob_runeguard"), ("Familiar", "mob_familiar"), ("Homunculus", "mob_homunculus"),
     ("ArcaneSentry", "mob_sentry"),
+    # ...the Carnival
+    ("CarouselHorse", "mob_carousel_horse"), ("ClockworkMonkey", "mob_clockwork_monkey"), ("Fluff", "mob_fluff"),
+    ("JackInTheBox", "mob_jack_in_the_box"), ("Strongman", "mob_strongman"),
 ]
 ROSTER = ROSTER + MOBS

@@ -28,7 +28,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   new one needs its look, preview and sound (the base's) in `GLProjectileRenderers`,
   `AbilityPreviewPalette` and `AbilitySounds`.
 - **Mobs** — the MMO's creatures (design/mmo.md, *Mobs*) are characters nobody plays: `roster/Mobs.scala`
-  defines them (ids 112 to 186, one for each land of each zone: past 127 an id is a negative byte, so
+  defines them (ids 112 to 191, one for each land of each zone: past 127 an id is a negative byte, so
   whatever counts by it counts `id & 0xFF`; their blows made as the roster's variants are, mobs that
   strike alike sharing one, `ProjectileType.MOB_*`; a `MobTraits` each), and
   `CharacterDef` serves them by id with the rest (`get`, `isKnown`) and lists them apart (`mobs`,
@@ -42,13 +42,14 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   and a traveller in each town: a name, what they are, the roster character whose look they wear, the
   name a map calls them by; and after them the fourteen shopkeepers, each in the inside of their town's
   shop, and the fourteen barkeeps, each behind their town's tavern's bar (a zone added since has its two after its own
-  people: the Arcanum's 117 and 118), who `keeps` their building and say a
+  people: the Arcanum's 117 and 118; the Carnival's 124 and 125, with its second half), who `keeps` their building and say a
   `greeting` as their card comes up, with no quest: `keepers`, `keeperOf`, `keepsShop`, `keepsTavern`) and `QuestDef.all` (one each, a quest for every mob: its giver, the mob to
   kill and how many, and what its giver says at each stage; and the fourteen escorts, each a traveller
   taken home to the zone `to`, no mob, one of it, nothing said under way and no thanks, the travellers
   of the nine in a ring of their own, those of the zones added west of them in another and the east
   column's two in a third, every ring whole from the Metropolis, which closed the last, 2026-11-28, until the
-  Arcanum, 2026-12-12, whose ring is the Reef's, so `Escort.ringless` holds "arcanum" until the Reef is built:
+  Arcanum, 2026-12-12, whose ring is the Reef's, so `Escort.ringless` holds "arcanum" until the Reef is built, and the
+  Carnival, the same day, whose ring is the Ironpeaks', so it holds "carnival" until the Ironpeaks are:
   design/mmo.md, *Escorts*), served by id
   (`get`) and looked up by a map's name (`NpcDef.named`), by giver (`QuestDef.givenBy`) and by the
   mob a kill of which counts (`QuestDef.countingKillsOf`, allocating nothing). **An id is an `Int` from 0 to 255**
@@ -89,7 +90,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   zones side by side, `WorldRegistry.mmoNeighbour`, worked out once for every two zones, so a way goes round an
   empty cell of the grid and never into it; where two are as short, east or west first); and which zones wait
   for the ring of travellers they belong to before they have one (`ringless`: empty while every ring is
-  whole, as every one was from the Metropolis until the Arcanum, which waits there for the Reef).
+  whole, as every one was from the Metropolis until the Arcanum, which waits there for the Reef, and the Carnival, which
+  waits for the Ironpeaks).
 - **The MMO's hirelings** — `Hireling` (design/mmo.md, *Hirelings*): one of a town's people hired to walk with
   whoever paid them is a character nobody plays, told by their id alone (`Hireling.id`, `is`: mobs' ids from 2^28
   past the mobs', below the travellers', so `Mob.is` holds for them and `Townsfolk.is` and `Escort.is` don't), **as
@@ -249,7 +251,7 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
   where two kinds of ground meet, which spills over which (a layer per ground that
   meets its neighbours that way: the natural ones, lava, the space maps' deck over open space, and
   low among them the two pavings, flagstones and cobbles, which whatever grows spills over; other
-  ground built in pieces, and blocks, take none; twenty-five layers of the forty the edges' shader has
+  ground built in pieces, and blocks, take none; twenty-seven layers of the forty the edges' shader has
   uniforms for, `MostCount`, six bits a layer in a quad's colour since 2026-12-12, where five held thirty-one: room
   for each of eight more zones of the MMO's world to bring two; and a ground that is one of them with a little something on it
   shares its layer: `detailOf`) and how the one soft, inked edge between them looks,
@@ -293,7 +295,8 @@ match-flow.md (the opening, and who wins). This file is how the package is put t
    pieces) gets a layer in `GroundEdges`, its `color` the one its tile is painted (`GroundEdgesTest`
    checks the atlas), and its edge's look there: a place in the order (what spills over what) and an
    entry in each of the arrays beside it, of the forty layers the edges' shader has room for
-   (`GroundEdges.MostCount`; six bits a layer, `Bits`; twenty-five are taken: the Arcanum's aether, over the coolant, and its gloam, on top, the latest). A new layer goes where it lies among the others, those above it moving up a
+   (`GroundEdges.MostCount`; six bits a layer, `Bits`; twenty-seven are taken: the Arcanum's aether, over the coolant, and its gloam, on top; the Carnival's boards, a
+   paving over the cobbles, and its turf, on top, the latest). A new layer goes where it lies among the others, those above it moving up a
    number: a layer's number is its place in that order and nothing else (the Tangle's blackwater went in
    under the water, and every golden frame drawn with the old numbers and the new was the same bytes),
    and each array beside the order takes its entry at the same place. A ground

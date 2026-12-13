@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the MMO's world, The Realm: one world of zones (fifteen since the Arcanum), each a
+"""Generate the MMO's world, The Realm: one world of zones (sixteen since the Carnival), each a
 shape of its own with its region (the ground of a theme of characters, its town) somewhere in it, walled
 off from the next but at its gatehouses, written as its zones, a map each (worlds/realm/<zone>.json),
 which are what is played. No file is the whole world (worlds/the_realm.json was, until 2026-12-11:
@@ -33,12 +33,13 @@ ways wander slower besides, its ways' curves turn by how far apart their points 
 many of a zone (places, the chest's spots, curios) goes by the ground. At a scale of one, which the tree is
 at until the world is made again, all of it is what it was. scripts/CLAUDE.md, *The scale*, has the rules.
 
-The world is 3660 cells by 2220 (no map is: it is its zones side by side), the zones on a five-by-three grid
-of blocks 720 cells across, the nine in the middle three columns and the zones added since west and east of them:
+The world is 17340 cells by 8700 at a scale of four (no map is: it is its zones side by side), the zones on a
+six-by-three grid of blocks 2880 cells across (720 of the layout's), the nine in the middle three columns and the zones
+added since west and east of them, the sixth column's north and south cells the sea until their zones come:
 
-    The Aerie (clouds)      The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)   The Shogunate (blossom)
-    The Hollow (dusk)       The Necropolis (night)     The Citadel (the hub)    The Colony (space)      The Metropolis (cityscape)
-    The Tangle (jungle)     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)     The Arcanum (arcane)
+    The Aerie (clouds)      The Tundra (snow)          The Wildwood (sky)       The Archipelago (sea)   The Shogunate (blossom)       (the sea)
+    The Hollow (dusk)       The Necropolis (night)     The Citadel (the hub)    The Colony (space)      The Metropolis (cityscape)    The Carnival (carnival)
+    The Tangle (jungle)     The Cinderlands (volcano)  The Dunes (desert)       The Acropolis (sky)     The Arcanum (arcane)          (the sea)
 
 The grid is what REGIONS says it is (`regrid`): any rectangle of blocks, from the least column and row a
 zone has to the most, a cell no zone has left empty (the sea), and a zone added west of the nine in column
@@ -143,7 +144,8 @@ from generate_maps import (  # noqa: E402
     CLOUD, SLATE, STAR_PAVING, NEST, LIGHTNING_ROD,
     SAKURA, PETALS, BAMBOO, PADDY, TORII, STONE_LANTERN, SHOJI, RED_PLANKS,
     ASPHALT, TOWER_WALL, ROOFTOP, NEON_SIGN, VENDING, SERVER_RACK, CONTAINER, COOLANT,
-    GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE)
+    GLOAM, GLIMMER, AETHER, RUNE_STONE, BOOKSHELF, PAGES, ALEMBIC, TELESCOPE,
+    TURF, SAWDUST, BOARDS, BOOTH, FESTOON, WAGON, MIRROR, GHOST_CAR)
 from generate_maps import FOOTING  # noqa: E402
 from map_audit import WALKABLE, POOLS  # noqa: E402
 from realm_places import (  # noqa: E402
@@ -226,7 +228,7 @@ CAMPS_PER_10K = dict(tundra=1.460, wildwood=1.375, archipelago=1.727, necropolis
                      # the zones added since: the middle of the nine's (plans/mmo-zones-0-overview.md)
                      hollow=1.6, tangle=1.6, aerie=1.6, shogunate=1.6, metropolis=1.6,
                      # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
-                     arcanum=1.6)
+                     arcanum=1.6, carnival=1.6)
 # How thick the places of the wilds stand: so many to every hundred thousand cells of a zone's ground outside its
 # town, which is what each zone had on the maps of 2026-12-11, a layout wide (18 to 30 of them, held there to
 # three of a kind a zone). A zone wider than its layout has as many as its ground, at that, comes to, or as
@@ -494,6 +496,9 @@ REGIONS = [
     # cell first
     dict(key="arcanum", make=places.arcanum, col=3, row=2, R=places.ARCANUM_R, rim=8, sky="arcane",
          gate=STONE, half=4, biome="arcane", mob=("LivingTome", 5)),
+    # ...and the sixth column's middle, east of the Metropolis (plans/mmo-bigger-world-zone-carnival.md)
+    dict(key="carnival", make=places.carnival, col=4, row=1, R=places.CARNIVAL_R, rim=8, sky="carnival",
+         gate=COBBLE, half=4, biome="fair", mob=("CarouselHorse", 4)),
 ]
 
 
@@ -717,6 +722,12 @@ def wall_arcane(face, deep, r, q):        # crags of pale rock, crystal grown al
     return MOUNTAIN
 
 
+def wall_fair(face, deep, r, q):          # clipped hedges and a painted wagon here and there, a wood behind, the downs' chalk
+    if face:                              # deep in it
+        return WAGON if q < 0.06 else BUSH if r < 0.55 else TREE
+    return CLIFF if deep and r > 0.70 else TREE if q < 0.75 else BUSH
+
+
 # A biome is what all of a region's wilds have in common: its ground, what grows in clumps (and how
 # much of the land that is, and how big a clump: `woods`, `grain`), its loose props (each with its
 # chance a cell), its roads and what a river is bridged with, the strip along the sea, what lights
@@ -767,6 +778,11 @@ BIOMES = {
     # along them; crystal grown in clumps; pale crags crowned with crystal where it is closed in
     "arcane": dict(paving=STONE, ground=GLOAM, clump=(CRYSTAL, BUSH), woods=0.06, grain=9, road=STONE, coast=GRAVEL,
                    bridge=STONE, light=(RUNE_STONE, 26), wall=wall_arcane, dress=(RUNE_STONE, COLUMN), kit="arcane"),
+    # the Carnival's: a fair on seaside downs round a bay, its grass trodden turf (a ground of its own), a beach along every
+    # shore; its roads trodden paths lit by festoons of lanterns, its bridges and its pier boards; trees and hedges in
+    # clumps; hedges, a wood and chalk downs where it is closed in
+    "fair": dict(paving=COBBLE, ground=TURF, clump=(TREE, BUSH), woods=0.05, grain=10, road=PATH, coast=SAND, bridge=BOARDS,
+                 light=(FESTOON, 24), wall=wall_fair, dress=(FESTOON, BANNER), kit="fair"),
 }
 
 
@@ -1146,6 +1162,41 @@ LANDS = {
                         plots=(0.25, ((1, lambda s, w, h: P.colonnade(s, w, h, COLUMN, TELESCOPE, STAR_PAVING, STATUE)),)),
                         stamps=((0.16, lambda s: P.outcrop(s, MOUNTAIN, 1.8, 3.4)), (0.12, lambda s: P.ringlet(s, TELESCOPE, None, 3, 4)))),
     },
+    # The Carnival's (plans/mmo-bigger-world-zone-carnival.md): a horseshoe of seaside downs round a bay. The midway down
+    # its back round the town, the path strewn with sawdust between rows of game booths, turf trodden through it; the big
+    # top grounds in its north-west, turf and trodden earth, tents and wagons in camps, a wood; the hall of mirrors'
+    # gardens out along the north arm, lawns behind clipped hedges, paving, mirrors in gilt frames, statues, a maze of
+    # hedges (its ridges); the ghost train's yards along the south arm, gravel and bare earth, the ghost train's cars in
+    # sidings and loose, its sheds, dead trees; and the pier out into the bay from the town, boards over the water, booths
+    # along it. (No grass drifts on the turf: tall grass and flowers are grass with something on it, each another ground
+    # with an inked edge round every drift)
+    "fair": {
+        "midway": land("fair", "the midway", ground=SAWDUST, patches=((TURF, 10, 0.34), (COBBLE, 7, 0.06)), woods=0.02, grain=8,
+                       loose=((BOOTH, 0.004), (FESTOON, 0.002), (CRATES, 0.002), (BANNER, 0.001)),
+                       plots=(0.55, ((3, lambda s, w, h: P.vineyard(s, w, h, BOOTH, SAWDUST)),
+                                     (1, lambda s, w, h: P.orchard_plot(s, w, h, FESTOON, SAWDUST, BOOTH)))),
+                       stamps=((0.16, lambda s: P.cluster(s, (BOOTH, BOOTH, CRATES))), (0.08, lambda s: P.ringlet(s, FESTOON, BOOTH, 3, 4)))),
+        "bigtop": land("fair", "the big top grounds", patches=((DIRT, 9, 0.22), (SAWDUST, 7, 0.10)), woods=0.07, grain=11,
+                       loose=((TENT, 0.003), (WAGON, 0.003), (HAYSTACK, 0.002), (BUSH, 0.002)),
+                       plots=(0.30, ((2, lambda s, w, h: P.paddock(s, w, h, TURF)), (1, lambda s, w, h: P.orchard_plot(s, w, h, TENT, DIRT, WAGON)))),
+                       stamps=((0.16, lambda s: P.cluster(s, (TENT, TENT, WAGON))), (0.10, lambda s: P.ringlet(s, WAGON, CAMPFIRE, 3, 4)),
+                               (0.06, lambda s: P.copse(s, TREE, BUSH, 2.2, 3.4)))),
+        "mirrors": land("fair", "the hall of mirrors' gardens", patches=((STONE, 9, 0.26), (COBBLE, 6, 0.06)), clump=(BUSH, BUSH),
+                        woods=0.08, grain=7, loose=((MIRROR, 0.004), (BUSH, 0.003), (STATUE, 0.001)),
+                        plots=(0.55, ((2, lambda s, w, h: P.vineyard(s, w, h, BUSH, TURF)), (2, lambda s, w, h: P.hedged(s, w, h, STONE, BUSH)),
+                                      (1, lambda s, w, h: P.orchard_plot(s, w, h, MIRROR, STONE, STATUE)))),
+                        stamps=((0.14, lambda s: P.ringlet(s, MIRROR, STATUE, 3, 4)), (0.08, lambda s: P.pond(s, WATER, STONE, BUSH, 2.0, 3.4)))),
+        "yards": land("fair", "the ghost train's yards", ground=GRAVEL, patches=((DIRT, 9, 0.30), (DEAD_GRASS, 8, 0.16)),
+                      clump=(DEAD_TREE, BUSH), woods=0.07, grain=8,
+                      loose=((GHOST_CAR, 0.004), (CRATES, 0.002), (DEAD_TREE, 0.002), (LANTERN, 0.001)),
+                      plots=(0.35, ((2, lambda s, w, h: P.vineyard(s, w, h, GHOST_CAR, GRAVEL)),)),
+                      stamps=((0.14, lambda s: P.cluster(s, (GHOST_CAR, CRATES, LANTERN))), (0.10, lambda s: P.wallbit(s, WALL, 3, 6, CRATES)),
+                              (0.10, lambda s: P.pond(s, WATER, None, DEAD_TREE, 2.0, 3.6, 0.3)))),
+        "pier": land("fair", "the pier", ground=BOARDS, coast=BOARDS, road=BOARDS, woods=0.0,
+                     loose=((BOOTH, 0.004), (FESTOON, 0.002), (CRATES, 0.002)),
+                     plots=(0.40, ((1, lambda s, w, h: P.vineyard(s, w, h, BOOTH, BOARDS)),)),
+                     stamps=((0.16, lambda s: P.cluster(s, (BOOTH, CRATES, FESTOON))),)),
+    },
 }
 
 # What lives in each land (design/mmo.md, *Mobs*): the mob by the name the game knows it by
@@ -1186,6 +1237,8 @@ MOBS = {
     "city": dict(stacks=("Bitmite", 5), strip=("Adbot", 4), greenbelt=("Mowbot", 4), reactor=("CoolantOoze", 3), docks=("Crusher", 2)),
     "arcane": dict(library=("LivingTome", 5), runes=("Runeguard", 2), crystals=("Familiar", 4), marsh=("Homunculus", 4),
                    heights=("ArcaneSentry", 3)),
+    "fair": dict(mirrors=("CarouselHorse", 4), midway=("ClockworkMonkey", 5), bigtop=("Strongman", 2), yards=("JackInTheBox", 3),
+                 pier=("Fluff", 4)),
 }
 
 for _biome, _kit in LANDS.items():
@@ -1240,6 +1293,8 @@ GIVERS = {
     # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md): the Arcanum's traveller is written
     # with the Reef's, which closes their ring (Escort.ringless until then)
     "arcanum": (("vellum", "town"), ("ogham", "town"), ("hex", "crystals"), ("phial", "marsh"), ("azimuth", "heights")),
+    # ...and the Carnival's, whose traveller is written with the Ironpeaks', which closes their ring
+    "carnival": (("calliope", "town"), ("bellamy", "town"), ("ottokar", "bigtop"), ("mortimer", "yards"), ("floss", "pier")),
 }
 
 for _key, _givers in GIVERS.items():
@@ -1741,7 +1796,10 @@ ZONES = {
     # A night city on a grid of canals (plans/mmo-zones-6-metropolis.md): nine straight-edged blocks, three by three,
     # canals forty wide between them and the harbour beyond on the east (and on the south, the open cell's sea, until the
     # Arcanum was built there, 2026-12-12: the docks' last row runs to twelve of the layout's cells off that line now, and
-    # the south street on through them to its gate). The
+    # the south street on through them to its gate; and the harbour east of it until the Carnival was, the same day: the
+    # reactor park's east column and the docks' two east blocks run to twelve of the layout's cells off that line, and its
+    # east road goes down the town's south street, along the sixth row's and up the last column a block to its gate at
+    # 483, not along the east street, whose end, 385, is the Sun Engine's: plans/mmo-bigger-world-zone-carnival.md). The
     # middle block, the biggest, is the neon strip round the town; the eight round it are four districts of two
     # blocks each: the stacks west (where the Colony's road comes in), the green belt north (where the
     # Shogunate's does), the reactor park east, the docks south. Every way from one block to the next is a bridge,
@@ -1767,17 +1825,18 @@ ZONES = {
                ("rect", "greenbelt", 310, 12, 410, 109), ("rect", "greenbelt", 420, 12, 505, 109), ("rect", "greenbelt", 12, 119, 101, 216),
                ("rect", "greenbelt", 111, 119, 200, 216), ("rect", "greenbelt", 210, 119, 300, 216), ("rect", "greenbelt", 310, 119, 410, 216),
                ("rect", "greenbelt", 420, 119, 505, 216),
-               ("rect", "reactor", 515, 12, 600, 109), ("rect", "reactor", 610, 12, 695, 109), ("rect", "reactor", 515, 119, 600, 216),
-               ("rect", "reactor", 610, 119, 695, 216), ("rect", "reactor", 515, 226, 600, 325), ("rect", "reactor", 610, 226, 695, 325),
-               ("rect", "reactor", 515, 335, 600, 435), ("rect", "reactor", 610, 335, 695, 435), ("rect", "reactor", 515, 445, 600, 521),
-               ("rect", "reactor", 610, 445, 695, 521),
+               ("rect", "reactor", 515, 12, 600, 109), ("rect", "reactor", 610, 12, 708, 109), ("rect", "reactor", 515, 119, 600, 216),
+               ("rect", "reactor", 610, 119, 708, 216), ("rect", "reactor", 515, 226, 600, 325), ("rect", "reactor", 610, 226, 708, 325),
+               ("rect", "reactor", 515, 335, 600, 435), ("rect", "reactor", 610, 335, 708, 435), ("rect", "reactor", 515, 445, 600, 521),
+               ("rect", "reactor", 610, 445, 708, 521),
                ("rect", "docks", 210, 531, 300, 608), ("rect", "docks", 310, 531, 410, 608), ("rect", "docks", 420, 531, 505, 608),
-               ("rect", "docks", 515, 531, 600, 608), ("rect", "docks", 610, 531, 695, 608), ("rect", "docks", 210, 618, 300, 708),
+               ("rect", "docks", 515, 531, 600, 608), ("rect", "docks", 610, 531, 708, 608), ("rect", "docks", 210, 618, 300, 708),
                ("rect", "docks", 310, 618, 410, 708), ("rect", "docks", 420, 618, 505, 708), ("rect", "docks", 515, 618, 600, 708),
-               ("rect", "docks", 610, 618, 695, 708)),
+               ("rect", "docks", 610, 618, 708, 708)),
         roads=((("city", "west"), (60, 385), (60, 400), ("gate", "west")),
                (("city", "north"), (360, 167), (255, 167), ("gate", "north")),
-               (("city", "south"), (360, 570), (255, 570), ("gate", "south"))),
+               (("city", "south"), (360, 570), (255, 570), ("gate", "south")),
+               (("city", "south"), (360, 570), (652, 570), (652, 483), ("gate", "east"))),
         # a street down every column of blocks, and one across the second row, the town's and the sixth: a bridge
         # square over every canal on the way
         trails=(((60, 38), (60, 385)), ((60, 400), (60, 656)),
@@ -1856,6 +1915,47 @@ ZONES = {
                                                                                    # canyon, walked down it
         wonders=(("unfinished_spell", 420, 185), ("the_stacks", 200, 270)),
         rivers=()),
+    # A horseshoe round a bay (plans/mmo-bigger-world-zone-carnival.md): one long curve of seaside downs open to the sea on
+    # the east, the town on its back's inner shore at the head of a pier that runs out into the bay and turns toward the
+    # south arm's tip, an arch of boards over the strait between. The midway down the back round the town, by the
+    # Metropolis's border; the big top grounds in the north-west corner and along the north arm's west half, the hall of
+    # mirrors' gardens along its east half to its tip, a maze of hedges in them (its ridges); the ghost train's yards in
+    # the south-west corner and along the south arm; the pier. Each arm is a plain nine hundred cells across, so each has
+    # something standing in it: a boating lake, ponds in the yards' hollows, a wood, a hill over the ghost train's tunnel.
+    # Its north road (to the Ironpeaks) and the south road on past the pier (to the Reef) are written for the world as it
+    # will be and left out until GATES has their rows
+    "carnival": dict(
+        city=(250, 360), ways=("north", "east", "south", "west"), barrier="sea",
+        lobes=(("midway", 125, 230, 125, 490, 105), ("midway", 250, 360, 50),
+               ("bigtop", 150, 125, 360, 112, 105),
+               ("mirrors", 400, 112, 610, 125, 100),
+               ("yards", 150, 595, 360, 608, 105), ("yards", 360, 608, 540, 600, 100),
+               ("pier", 290, 360, 470, 360, 22), ("pier", 470, 360, 560, 395, 22), ("pier", 560, 395, 585, 462, 22)),
+        lakes=((WATER, 80, 330, 95, 345, 15),                                   # the midway's boating lake
+               (WATER, 270, 60, 290, 66, 13),                                   # a pond in the big top grounds
+               (WATER, 220, 650, 240, 655, 11), (WATER, 430, 560, 430, 560, 11)),  # the yards' hollows
+        # the mirrors' maze of hedges, a wood in the big top grounds, a hill over the ghost train's tunnel
+        ridges=((450, 60, 520, 66, 7), (430, 165, 500, 160, 7), (560, 85, 600, 160, 7),
+                (215, 45, 235, 55, 14), (330, 662, 360, 668, 14)),
+        roads=((("city", "west"), (160, 300), (80, 380), ("gate", "west")),
+               (("city", "north"), (250, 230), (300, 110), ("gate", "north")),
+               (("city", "east"), (470, 360), (560, 395), (585, 462)),
+               ((585, 462), (590, 560), ("gate", "south"))),
+        trails=(((160, 300), (115, 230), (130, 140)),                          # up the back into the big top grounds' corner
+                ((80, 380), (100, 480), (110, 560), (150, 610)),               # down the back into the yards' corner
+                ((130, 140), (250, 105), (400, 110), (540, 120), (640, 130)),  # the north arm's length
+                ((150, 610), (280, 615), (420, 610), (560, 595)),               # the south arm's length
+                (("city", "north"), (228, 290), (205, 200), (250, 105)),        # the town's north way, up the back's shore
+                (("city", "south"), (226, 430), (205, 520), (280, 615)),        # ...and its south
+                ((115, 230), (40, 255)),                                        # the back's west rim
+                ((250, 105), (300, 40)), ((330, 110), (340, 195)),              # the big top grounds' flanks
+                ((400, 110), (470, 38), (610, 45), (680, 100), (640, 130)),     # round the mirrors' maze, north...
+                ((540, 120), (530, 200), (420, 200), (400, 110)),               # ...and south
+                ((150, 610), (80, 668)), ((280, 615), (290, 690)),              # the yards' south-west corner and rim
+                ((420, 610), (460, 690)), ((560, 595), (640, 570)),             # ...on east to the arm's tip
+                ((420, 610), (380, 525), (460, 505)), ((205, 520), (300, 505)),  # ...and its inner shore
+                ((130, 140), (115, 60), (165, 28)), ((460, 690), (570, 680))),
+        rivers=()),
 }
 
 # Where the road between each two zones side by side crosses the line between them (a gatehouse): the
@@ -1876,6 +1976,7 @@ GATES = (
     ("colony", "metropolis", 400), ("shogunate", "metropolis", 255),
     # ...and since the world was four times as wide (plans/mmo-bigger-world-8-zones.md)
     ("metropolis", "arcanum", 255), ("acropolis", "arcanum", 330),
+    ("metropolis", "carnival", 483),
 )
 
 SIDES = {"east": (1, 0), "west": (-1, 0), "south": (0, 1), "north": (0, -1)}

@@ -797,6 +797,8 @@ object GLProjectileRenderers {
   glow(ProjectileType.MOB_SPORES, 0x9E6BDB)
   glow(ProjectileType.MOB_SPLASH, 0x5CB8FA)
   glow(ProjectileType.MOB_SNOWBALL, 0xE6F2FF)
+  // the Carnival's Fluff throws the snowball as a ball of spun sugar, in its own pink (it slows as the snowball does)
+  only(CharacterId.Fluff, ProjectileType.MOB_SNOWBALL, energyBolt(1f, 0.62f, 0.82f, 9.5f, ORB_SNOW), 0xFF9CCF)
   glow(ProjectileType.MOB_WISP, 0x80FAD1)
   // the Shogunate's Kitsune throws the fen's ghost light as foxfire, in its tails' blue
   only(CharacterId.Kitsune, ProjectileType.MOB_WISP, energyBolt(0.42f, 0.70f, 1f, 10.5f, ORB_SPIRIT), 0x6BAEFF)

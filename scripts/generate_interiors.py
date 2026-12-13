@@ -62,7 +62,7 @@ from generate_maps import (  # noqa: E402
     HOUSE, HALL, THATCH, CASTLE, MARBLE, STALL, CRATES, STATUE, BANNER, LAMP, COLUMN, LANTERN,
     BRAZIER, PYLON, URN,
     THRESHOLD, FLOORBOARDS, RUG, TABLE, BARREL, COUNTER, SHELF, HEARTH, STRONGBOX, PREVIEW_COLOURS, GLOWCAP,
-    SHOJI, STONE_LANTERN, TOWER_WALL, RUNE_STONE, STAR_PAVING)
+    SHOJI, STONE_LANTERN, TOWER_WALL, RUNE_STONE, STAR_PAVING, FESTOON)
 from map_audit import WALKABLE  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -71,7 +71,7 @@ METAL, ENERGY_FIELD, CIRCUIT = 13, 15, 16
 
 TOWNS = ("tundra", "wildwood", "archipelago", "necropolis", "citadel", "colony", "cinderlands", "dunes", "acropolis",
          "hollow", "tangle", "aerie", "shogunate", "metropolis",     # (the zones added since the nine on the end, as WorldRegistry.MmoAllZones has them)
-         "arcanum")
+         "arcanum", "carnival")
 BUILDINGS = map_audit.BUILDINGS        # shop, tavern, bank: WorldRegistry.MmoBuildings
 
 # What each building is called: its map's name and its region's (WorldRegistry.mmoZoneTitle, which
@@ -92,6 +92,7 @@ TITLES = {
     "shogunate_shop": "The Lantern Market", "shogunate_tavern": "The Jade Teahouse", "shogunate_bank": "The Rice Exchange",
     "metropolis_shop": "Byte and Bolt", "metropolis_tavern": "The Neon Noodle", "metropolis_bank": "The Data Vault",
     "arcanum_shop": "The Apothecary", "arcanum_tavern": "The Spilt Inkwell", "arcanum_bank": "The Vault Below",
+    "carnival_shop": "The Prize Booth", "carnival_tavern": "The Greasepaint", "carnival_bank": "The Box Office",
 }
 
 BACKGROUND = "indoors"     # what the game draws past an inside's walls (and grades it by)
@@ -262,6 +263,9 @@ THEMES = {
     # (the Arcanum's: pale stone, the bank under the tower with no top marble on midnight star paving, rune stones lit)
     "arcanum":     dict(wall=dict(tavern=HALL, shop=HALL, bank=MARBLE),
                         floor=dict(tavern=FLOORBOARDS, shop=STONE, bank=STAR_PAVING), light=RUNE_STONE),
+    # (the Carnival's: the cook tent and the prize booth timber on boards, the box office stone, festoons for lamps)
+    "carnival":    dict(wall=dict(tavern=HOUSE, shop=HOUSE, bank=HALL),
+                        floor=dict(tavern=FLOORBOARDS, shop=FLOORBOARDS, bank=STONE), light=FESTOON),
 }
 
 def interior(town, building):

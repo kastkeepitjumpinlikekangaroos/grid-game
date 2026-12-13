@@ -46,7 +46,10 @@ class GoldTest {
       5, 7, 9, 26, 34,
       // the Arcanum's (plans/mmo-bigger-world-zone-arcanum.md): the Living Tome, the Runeguard, the Familiar, the
       // Homunculus, the Arcane Sentry
-      6, 37, 6, 7, 29), mobs.map(Gold.droppedBy))
+      6, 37, 6, 7, 29,
+      // the Carnival's (plans/mmo-bigger-world-zone-carnival.md): the Carousel Horse, the Clockwork Monkey, the Fluff, the
+      // Jack-in-the-Box, the Strongman
+      9, 7, 6, 28, 35), mobs.map(Gold.droppedBy))
   }
 
   @Test def aQuestPaysMoreTheHarderItIs(): Unit = {
@@ -75,7 +78,7 @@ class GoldTest {
     // each moved): Mort's, Hollis's, Quill's, Anselm's, Hester's, Pholus's, Wren's, Graves's, the Elders', Sura's,
     // Altair's, Celeste's, Suzaku's, Shiro's and Juniper's. An escort is 300 a gate since the zones were made four
     // times as wide (2026-12-12; 200 until then). Then the zones added since then, from 84 in their givers' order: the
-    // Arcanum's five (its escort comes with the Reef's)
+    // Arcanum's five (its escort comes with the Reef's), the Carnival's five (its escort comes with the Ironpeaks')
     assertEquals(Seq(350, 400, 750, 680, 570, 220, 600, 480, 680,
       210, 210, 480, 160, 150, 150, 610, 310, 500, 270, 150, 170, 490, 220, 320, 280, 140, 210, 210, 190,
       340, 640, 220, 130, 200, 500, 160, 250, 180, 300, 340, 130, 130, 260, 180, 140,
@@ -87,7 +90,8 @@ class GoldTest {
       780, 110, 250, 110, 430,
       150, 110, 260, 570, 480, 300,
       300,
-      240, 440, 140, 170, 410), QuestDef.all.map(_.reward))
+      240, 440, 140, 170, 410,
+      220, 280, 420, 390, 180), QuestDef.all.map(_.reward))
   }
 
   @Test def anEscortPaysByTheGatesBetweenWhereItsTravellerWaitsAndHome(): Unit = {

@@ -621,7 +621,40 @@ object QuestDef {
         "watch it with fire. I cannot get near my telescope. Close their eyes for good.",
       underway = "The sentries float over the observatory heights around us. Slow, but their fire is hot: never stand within reach.",
       ready = "Not an eye open on the heights. Tonight I can see the stars again.",
-      thanks = "Come up any night. The sky is clearer from here than anywhere.")
+      thanks = "Come up any night. The sky is clearer from here than anywhere."),
+
+    // ── The Carnival (plans/mmo-bigger-world-zone-carnival.md): the hall of mirrors' gardens, the midway round its town,
+    // the big top grounds, the ghost train's yards, the pier; its traveller's escort comes with the Ironpeaks' ──
+    QuestDef(89, "Off Their Poles", giver("calliope"), CarouselHorse, 24,
+      offer = "My carousel's horses slipped their poles one night and galloped off into the hall of mirrors' gardens, north " +
+        "along the arm. They butt anyone who comes near, and they will not come back for sugar. Bring them down for me.",
+      underway = "The carousel horses gallop about the mirrors' gardens up the north arm. Quick, and they butt: keep moving.",
+      ready = "The carousel turns empty, but it turns quiet. I can play my organ in peace.",
+      thanks = "Ride for free whenever you like. Mind the gap where the horses were."),
+    QuestDef(90, "Wind Them Down", giver("bellamy"), ClockworkMonkey, 40,
+      offer = "I wound up the clockwork monkeys to drum up trade along the midway. They drum up trade by biting it. Nobody " +
+        "made a key to wind them down, so it falls to you. Roll up, roll up: forty of them.",
+      underway = "The clockwork monkeys scuttle about the midway all round the Ringside. Quick, and they clap their cymbals on you.",
+      ready = "Not a cymbal clashing. Business will pick up any moment.",
+      thanks = "Three throws for nothing at any stall, on me. Do not tell the stallholders."),
+    QuestDef(91, "Tin Muscles", giver("ottokar"), Strongman, 12,
+      offer = "In my day I lifted the big top on my back. They built automata to do my act when I retired, and the " +
+        "automata do it on anyone who wanders by, with real iron. Put them down. Lift with your legs.",
+      underway = "The strongmen plod about the big top grounds around us. Slow, but their barbells are iron: never stand within reach.",
+      ready = "The grounds are quiet. Nobody does the act like I did, and now nobody does it at all.",
+      thanks = "Squeeze my hand. Harder. Good: you will do."),
+    QuestDef(92, "Something in the Boxes", giver("mortimer"), JackInTheBox, 14,
+      offer = "The ghost train's scares got out of the tunnel, and they do not stop at a scare. The jacks-in-the-box spring " +
+        "at anyone in the yards now, and their gloves leave you reeling. Shut their lids for good.",
+      underway = "The jacks-in-the-box hop about the ghost train's yards around us. Slow, but one blow and you reel: step out of reach.",
+      ready = "All quiet in the yards. The ghost train will have to frighten people the old way: by being late.",
+      thanks = "Ride the ghost train any time. Keep your hands inside the car."),
+    QuestDef(93, "Spun Too Long", giver("floss"), Fluff, 30,
+      offer = "I spun the floss too long, and it got up off its sticks and wandered off down the pier. It throws itself at " +
+        "people from a few cells off, and it sticks. Clear it off my boards before the gulls get ideas.",
+      underway = "The fluffs bob along the pier. They keep a few cells off and throw sticky floss that slows you: close in fast.",
+      ready = "Not a wisp left on the boards. I shall spin the next lot for a shorter time.",
+      thanks = "Have a stick on the house. It will not get up. Probably.")
   )
 
   /** An escort (design/mmo.md, *Escorts*): its giver, by a map's name for them, taken home to the zone `to`. */
@@ -633,8 +666,9 @@ object QuestDef {
   /** How many quests there are: their ids are 0 until this. */
   val Count: Int = byId.length
 
-  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 84 are
-    * taken (2026-12-12) and a zone brings six (five to kill, an escort): room for twenty-eight zones more. Until
+  /** How many ids there may be: a QUEST carries one in a byte, read unsigned (common/protocol `QuestPacket`). 94 are
+    * taken (2026-12-12, the Arcanum's five and the Carnival's five among them) and a zone brings six (five to kill, an
+    * escort): room for twenty-seven zones more. Until
     * 2026-12-12 it was read as a signed byte, room for seven. */
   val MostIds: Int = 256
 

@@ -941,12 +941,12 @@ object Wildlife {
 
     // ── The grounds, by what lives on them: a zone's wilds turn into the next zone's toward a border, so its
     // table is written by kinds of ground and not by its own tiles alone ──
-    private val Green = Seq[Tile](Grass, TallGrass, Moss, LeafLitter, AutumnGrass, RedLeaves, Heather, DeadGrass, Gloam, Glimmer)
+    private val Green = Seq[Tile](Grass, TallGrass, Moss, LeafLitter, AutumnGrass, RedLeaves, Heather, DeadGrass, Gloam, Glimmer, Turf)
     private val Bloom = Seq[Tile](Flowers, Petals)
     private val Crop = Seq[Tile](Wheat, Furrows, Pumpkins)
     private val Sandy = Seq[Tile](Sand, Shells, Dune, Ripples)
-    private val Bare = Seq[Tile](Dirt, CrackedEarth, Gravel, Rubble, Path, Ash, Cinder, Scoria)
-    private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit, Pages)
+    private val Bare = Seq[Tile](Dirt, CrackedEarth, Gravel, Rubble, Path, Ash, Cinder, Scoria, Sawdust)
+    private val Paved = Seq[Tile](Stone, Cobblestone, Slate, StarPaving, Planks, RedPlanks, Asphalt, Metal, Circuit, Pages, Boards)
     private val Snowy = Seq[Tile](Snow, SnowDrift, Ice, CrackedIce)
     private val Wet = Seq[Tile](Marsh, Paddy)
     private val Pond = Seq[Tile](Water, Blackwater)
@@ -1003,6 +1003,13 @@ object Wildlife {
         at(BlueWisps, 0.04f, Green), at(Pigeons, 0.1f, Paved, Bare), at(PaleMoths, 0.04f, Paved, Bare),
         at(Frog, 0.12f, Wet), at(BlueWisps, 0.14f, Wet), at(BlueDragonflies, 0.08f, Wet),
         at(Fish, 0.08f, Pond), at(Ducks, 0.06f, Pond), at(Fish, 0.05f, Deep)),
+      // the Carnival's seaside downs at dusk: rabbits and butterflies on its turf, sparrows and pigeons picking at the
+      // midway's sawdust and the pier's boards, gulls over its beaches and its bay, ducks on its ponds (plans/
+      // mmo-bigger-world-zone-carnival.md)
+      "the carnival" -> fauna(Gulls,
+        at(Rabbit, 0.06f, Green), at(WhiteButterflies, 0.06f, Green), at(Sparrows, 0.06f, Green), at(PaleMoths, 0.03f, Green),
+        at(Sparrows, 0.12f, Bare), at(Pigeons, 0.12f, Paved, Bare), at(Gulls, 0.1f, Paved, Sandy), at(Crab, 0.06f, Sandy),
+        at(Frog, 0.06f, Wet), at(Ducks, 0.12f, Pond), at(Fish, 0.1f, Pond), at(Gulls, 0.04f, Deep), at(Fish, 0.05f, Deep)),
       "the archipelago" -> fauna(Gulls,
         at(Crab, 0.15f, Sandy), at(Gulls, 0.1f, Sandy), at(Gulls, 0.12f, Paved), at(Crab, 0.05f, Paved),
         at(YellowButterflies, 0.08f, Green), at(Gecko, 0.06f, Green, Bare), at(Parrots, 0.08f, Green), at(Gulls, 0.06f, Bare),

@@ -21,7 +21,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   on every map: `MapRoom`, scripts/map_audit.py's two rules, held to rooms made for it with doors
   of one to five cells, a spawn pod, a row of lone rocks and a squeeze between two corners; and the
   MMO's world held to the same as its zones, `worlds/realm/` (no map is the whole of it since 2026-12-11:
-  design/mmo.md, *The world*), with its fifteen regions, a zone each, wilderness between every two, and its
+  design/mmo.md, *The world*), with its sixteen regions, a zone each, wilderness between every two, and its
   hub; each zone lying where the registry's grid says in the world (its file's `origin`), and **every two
   side by side agreeing**: each cell of a zone's apron the own ground of the zone that lies there, cell for
   cell, by their origins, the deep sea where none does (and where two zones' margins of sea meet at an empty
@@ -75,7 +75,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   cell) on every map in `worlds/` and the world's whole map as it was, 3,000 maps made at random to have
   faults, and 42 zones broken at random, with the floods and the doors' rules beside it, before the old went
   (plans/mmo-bigger-world-1-maps.md). `MobRosterTest` is the mobs as data
-  (the seventy-five ids after the roster's, those past 127 among them, each served by id and nobody's
+  (the eighty ids after the roster's, those past 127 among them, each served by id and nobody's
   pick, a mob told from a player and from a lobby's bot by its id, the two kinds' bands and the ones
   that shoot, each blow a type no character throws and shared only within a kind, every sheet inside
   its tile and its frame). `ProjectileDefRegistryTest`
@@ -88,7 +88,7 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   and which one a point is in, a zone's gates and which pad a cell is on, the sky each gate names and
   the share of a point that is the zone's across it, a zone's apron (on the map, its own tiles, and
   nobody's to stand on or shoot over), where a zone says it lies in the world (`origin`), and every map in
-  `worlds/` (the MMO's zones among them) one layer of all its cells, a grid but for the fifteen zones' own
+  `worlds/` (the MMO's zones among them) one layer of all its cells, a grid but for the sixteen zones' own
   maps, which are packed, every cell a tile the game has. `SightTest` (common/model)
   is the sight cells a world told by range is cut into (design/mmo.md, *Told only what is near*):
   the cell a point is in, what a cell reaches, the hold, two players within `Sight.Certain` told of
@@ -605,7 +605,8 @@ file is a line in the list in its directory's BUILD.bazel (its target name, its 
   strike several characters share (the tentacle, the grab, the vine, the rope, the talon, the claws)
   is drawn as each one's own; and a thrower whose id is past 127 (a mob's: a negative byte, which only at -1 is
   nobody known) is drawn as its own too, the Kitsune's foxfire in blue, the Adbot's shard in amber, and the Arcanum's
-  Familiar's witchfire and Arcane Sentry's arcane fire in violet. `ProjectileThrowerTest`, in `client/`,
+  Familiar's witchfire and Arcane Sentry's arcane fire in violet, and the Carnival's Fluff's floss in pink.
+  `ProjectileThrowerTest`, in `client/`,
   is the other end: a projectile the server tells us of knows who threw it.
 - `client/` — `ClientTestKit.scala`: `TestClient` is a `GameClient` whose packets go to a
   capture (`GameClient.packetSink`) and which is handed the server's with `processPacket`.
